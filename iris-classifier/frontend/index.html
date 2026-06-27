@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🌸 Iris Classifier — AI Data Classification</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  /* ── Reset & Base ─────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0f111a;
+    --surface:  #181b27;
+    --surface2: #1e2235;
+    --border:   #2a2f45;
+    --setosa:   #e74c3c;
+    --versic:   #2ecc71;
+    --virgin:   #3498db;
+    --accent:   #a78bfa;
+    --text:     #e2e8f0;
+    --muted:    #8892a4;
+    --heading:  #f8fafc;
+    --radius:   12px;
+    --shadow:   0 4px 24px rgba(0,0,0,.4);
+    --trans:    .2s ease;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* ── Header ───────────────────────────────────────────── */
+  header {
+    background: linear-gradient(135deg, #1a1040 0%, #0f111a 60%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 32px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .logo { font-size: 2rem; }
+  .header-text h1 { font-size: 1.5rem; font-weight: 700; color: var(--heading); letter-spacing: -.02em; }
+  .header-text p  { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+  .header-badge {
+    margin-left: auto;
+    background: rgba(167,139,250,.15);
+    border: 1px solid rgba(167,139,250,.3);
+    color: var(--accent);
+    padding: 5px 14px;
+    border-radius: 99px;
+    font-size: .78rem;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+
+  /* ── Nav tabs ─────────────────────────────────────────── */
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 4px;
+    padding: 0 20px;
+    overflow-x: auto;
+  }
+  nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    padding: 14px 20px;
+    font-size: .88rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color var(--trans), border-color var(--trans);
+    display: flex; align-items: center; gap: 7px;
+  }
+  nav button:hover  { color: var(--text); }
+  nav button.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── Main layout ──────────────────────────────────────── */
+  main { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+  /* ── Section ──────────────────────────────────────────── */
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* ── Cards ────────────────────────────────────────────── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    box-shadow: var(--shadow);
+  }
+  .card + .card { margin-top: 20px; }
+  .card-title {
+    font-size: 1rem; font-weight: 700; color: var(--heading);
+    margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .card-title span { font-size: 1.1em; }
+
+  /* ── Stats grid ───────────────────────────────────────── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    text-align: center;
+  }
+  .stat-value { font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+  .stat-label { font-size: .78rem; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: .06em; }
+
+  /* ── Charts grid ──────────────────────────────────────── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 20px;
+  }
+  .chart-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .chart-box h3 { font-size: .9rem; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  .chart-box canvas { width: 100% !important; }
+
+  /* ── Table ────────────────────────────────────────────── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  thead tr { background: var(--surface2); }
+  th { padding: 10px 14px; text-align: left; font-weight: 600; color: var(--muted);
+       text-transform: uppercase; font-size: .72rem; letter-spacing: .06em; border-bottom: 1px solid var(--border); }
+  td { padding: 9px 14px; border-bottom: 1px solid rgba(42,47,69,.6); color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  .badge {
+    display: inline-block; padding: 2px 10px; border-radius: 99px;
+    font-size: .75rem; font-weight: 600;
+  }
+  .badge-setosa   { background: rgba(231,76,60,.2);  color: #e74c3c; }
+  .badge-versic   { background: rgba(46,204,113,.2); color: #2ecc71; }
+  .badge-virgin   { background: rgba(52,152,219,.2); color: #3498db; }
+
+  /* ── Step timeline ────────────────────────────────────── */
+  .steps { display: flex; flex-direction: column; gap: 16px; }
+  .step {
+    display: flex; gap: 16px; align-items: flex-start;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .step-num {
+    width: 34px; height: 34px; min-width: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #7c3aed);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: .85rem;
+  }
+  .step-body h3 { font-size: .9rem; font-weight: 700; color: var(--heading); margin-bottom: 4px; }
+  .step-body p  { font-size: .84rem; color: var(--muted); }
+
+  /* ── Accuracy meter ───────────────────────────────────── */
+  .acc-meter {
+    position: relative;
+    width: 160px; height: 160px;
+    margin: 0 auto 16px;
+  }
+  .acc-meter canvas { display: block; }
+  .acc-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .acc-pct { font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1; }
+  .acc-lbl { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+
+  /* ── Confusion matrix cells ───────────────────────────── */
+  .cm-grid { display: grid; gap: 3px; width: fit-content; margin: 0 auto; }
+  .cm-cell {
+    width: 70px; height: 58px;
+    border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 1.3rem;
+  }
+  .cm-cell small { font-size: .65rem; font-weight: 400; opacity: .7; margin-top: 2px; }
+  .cm-diag   { background: rgba(167,139,250,.25); color: var(--accent); border: 1px solid rgba(167,139,250,.4); }
+  .cm-off    { background: rgba(255,80,80,.1);   color: #ff8080;       border: 1px solid rgba(255,80,80,.2); }
+  .cm-header { background: transparent; color: var(--muted); font-size: .72rem; font-weight: 600;
+               text-align: center; display: flex; align-items: center; justify-content: center; }
+
+  /* ── Predict form ─────────────────────────────────────── */
+  .predict-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .form-group label {
+    display: block; font-size: .78rem; font-weight: 600; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px;
+  }
+  .form-group input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: .92rem;
+    outline: none; transition: border-color var(--trans);
+  }
+  .form-group input:focus { border-color: var(--accent); }
+  .form-group .hint { font-size: .72rem; color: var(--muted); margin-top: 4px; }
+
+  .btn-predict {
+    background: linear-gradient(135deg, var(--accent), #7c3aed);
+    border: none; border-radius: 10px;
+    padding: 12px 28px; color: #fff; font-size: .95rem; font-weight: 700;
+    cursor: pointer; transition: opacity var(--trans);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .btn-predict:hover { opacity: .88; }
+
+  /* ── Prediction result ────────────────────────────────── */
+  .result-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-top: 20px;
+    display: none;
+    text-align: center;
+  }
+  .result-box.show { display: block; }
+  .result-flower { font-size: 3.5rem; margin-bottom: 8px; }
+  .result-name   { font-size: 1.8rem; font-weight: 800; color: var(--heading); margin-bottom: 8px; }
+  .prob-bars     { max-width: 360px; margin: 16px auto 0; text-align: left; }
+  .prob-row      { margin-bottom: 10px; }
+  .prob-label    { font-size: .8rem; font-weight: 600; display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .prob-track    { background: var(--border); border-radius: 99px; height: 8px; overflow: hidden; }
+  .prob-fill     { height: 100%; border-radius: 99px; transition: width .6s ease; }
+
+  /* ── Preset buttons ───────────────────────────────────── */
+  .presets { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+  .preset-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 14px;
+    color: var(--text); font-size: .82rem; cursor: pointer;
+    transition: border-color var(--trans), background var(--trans);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .preset-btn:hover { border-color: var(--accent); background: rgba(167,139,250,.08); }
+
+  /* ── Report ───────────────────────────────────────────── */
+  .report-pre {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    font-family: 'Consolas', 'Fira Code', monospace;
+    font-size: .82rem; color: #a0aec0;
+    overflow-x: auto; white-space: pre; line-height: 1.7;
+  }
+  .btn-download {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 18px;
+    color: var(--text); font-size: .85rem; cursor: pointer;
+    transition: border-color var(--trans);
+    display: inline-flex; align-items: center; gap: 7px; margin-bottom: 16px;
+    text-decoration: none;
+  }
+  .btn-download:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Loading spinner ──────────────────────────────────── */
+  .loading {
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px; color: var(--muted); padding: 32px;
+  }
+  .spinner {
+    width: 22px; height: 22px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Error ────────────────────────────────────────────── */
+  .error-box {
+    background: rgba(231,76,60,.1); border: 1px solid rgba(231,76,60,.3);
+    border-radius: 8px; padding: 14px 18px; color: #e74c3c;
+    font-size: .88rem; margin-top: 12px; display: none;
+  }
+  .error-box.show { display: block; }
+
+  /* ── Corr matrix table ────────────────────────────────── */
+  .corr-cell { padding: 10px 14px; text-align: center; font-size: .85rem; font-weight: 600; border-radius: 4px; }
+
+  /* ── Progress bar for k scores ────────────────────────── */
+  .k-table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+  .k-table td { padding: 5px 10px; }
+  .k-bar-wrap { background: var(--border); border-radius: 99px; height: 8px; }
+  .k-bar { height: 100%; border-radius: 99px; background: var(--accent); }
+  .k-active { background: rgba(167,139,250,.12) !important; }
+
+  /* ── Responsive ───────────────────────────────────────── */
+  @media (max-width: 640px) {
+    header { padding: 16px; }
+    main   { padding: 16px 12px; }
+    .charts-grid { grid-template-columns: 1fr; }
+    .predict-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Header ──────────────────────────────────────────────── -->
+<header>
+  <div class="logo">🌸</div>
+  <div class="header-text">
+    <h1>Iris Flower Classifier</h1>
+    <p>Project 2 · Data Classification Using AI · KNN Algorithm</p>
+  </div>
+  <div class="header-badge">Live Demo</div>
+</header>
+
+<!-- ── Nav ─────────────────────────────────────────────────── -->
+<nav>
+  <button class="active" onclick="showTab('dataset')">📦 Dataset</button>
+  <button onclick="showTab('eda')">📊 EDA Charts</button>
+  <button onclick="showTab('training')">🧠 Training</button>
+  <button onclick="showTab('evaluation')">📈 Evaluation</button>
+  <button onclick="showTab('predict')">🔮 Predict</button>
+  <button onclick="showTab('report')">📄 Report</button>
+</nav>
+
+<!-- ── Main ─────────────────────────────────────────────────── -->
+<main>
+
+  <!-- ══ STEP 2: Dataset ══════════════════════════════════════ -->
+  <section id="tab-dataset" class="section active">
+    <div id="ds-loading" class="loading"><div class="spinner"></div>Loading dataset…</div>
+    <div id="ds-content" style="display:none">
+      <div class="stats-grid" id="ds-stats"></div>
+
+      <div class="card">
+        <div class="card-title"><span>📋</span> First 10 Rows</div>
+        <div class="table-wrap">
+          <table id="ds-table">
+            <thead><tr>
+              <th>#</th><th>Sepal Length</th><th>Sepal Width</th>
+              <th>Petal Length</th><th>Petal Width</th><th>Species</th>
+            </tr></thead>
+            <tbody id="ds-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📐</span> Dataset Statistics</div>
+        <div class="table-wrap">
+          <table id="ds-desc-table">
+            <thead><tr>
+              <th>Feature</th><th>Mean</th><th>Std</th>
+              <th>Min</th><th>Q1</th><th>Median</th><th>Q3</th><th>Max</th>
+            </tr></thead>
+            <tbody id="ds-desc-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🔗</span> Feature Correlation Matrix</div>
+        <div class="table-wrap" id="ds-corr"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ STEP 3: EDA ══════════════════════════════════════════ -->
+  <section id="tab-eda" class="section">
+    <div id="eda-loading" class="loading"><div class="spinner"></div>Loading charts…</div>
+    <div id="eda-content" style="display:none">
+      <div class="charts-grid">
+        <div class="chart-box"><h3>🥧 Class Distribution</h3><canvas id="eda-pie" height="220"></canvas></div>
+        <div class="chart-box"><h3>🔵 Sepal: Length vs Width</h3><canvas id="eda-sepal" height="220"></canvas></div>
+        <div class="chart-box"><h3>🌺 Petal: Length vs Width</h3><canvas id="eda-petal" height="220"></canvas></div>
+        <div class="chart-box"><h3>📦 Petal Length Box Plot</h3><canvas id="eda-box" height="220"></canvas></div>
+        <div class="chart-box"><h3>📊 Feature Distribution (Histogram)</h3><canvas id="eda-hist" height="220"></canvas></div>
+        <div class="chart-box"><h3>🌡 Feature Heatmap (Correlation)</h3><canvas id="eda-heat" height="220"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ STEP 4 & 5: Training ═════════════════════════════════ -->
+  <section id="tab-training" class="section">
+    <div id="tr-loading" class="loading"><div class="spinner"></div>Loading training info…</div>
+    <div id="tr-content" style="display:none">
+      <div class="stats-grid" id="tr-stats"></div>
+
+      <div class="card">
+        <div class="card-title"><span>🔄</span> Step-by-Step Process</div>
+        <div class="steps">
+          <div class="step"><div class="step-num">1</div><div class="step-body"><h3>Import Libraries</h3><p>NumPy, Pandas, Matplotlib, Seaborn, Scikit-Learn equivalents in Node.js</p></div></div>
+          <div class="step"><div class="step-num">2</div><div class="step-body"><h3>Load Iris Dataset</h3><p>150 samples × 4 features × 3 classes (Setosa, Versicolor, Virginica)</p></div></div>
+          <div class="step"><div class="step-num">3</div><div class="step-body"><h3>Exploratory Data Analysis</h3><p>Visualize distributions, scatter plots, correlation matrix</p></div></div>
+          <div class="step"><div class="step-num">4</div><div class="step-body"><h3>Feature Scaling</h3><p>StandardScaler: subtract mean, divide by std — each feature becomes mean=0, std=1</p></div></div>
+          <div class="step"><div class="step-num">5</div><div class="step-body"><h3>Train / Test Split (80 / 20)</h3><p id="tr-split-text">Stratified split ensures equal class ratio in both sets</p></div></div>
+          <div class="step"><div class="step-num">6</div><div class="step-body"><h3>KNN Training — Find Best k</h3><p>Tries k = 1 to 15, selects highest test accuracy</p></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>⚡</span> StandardScaler Parameters</div>
+        <div id="scaler-table" class="table-wrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📈</span> k Value vs Accuracy</div>
+        <canvas id="tr-k-chart" height="120"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🗂</span> All k Scores</div>
+        <div id="k-table-wrap"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ STEP 6 & 7: Evaluation ═══════════════════════════════ -->
+  <section id="tab-evaluation" class="section">
+    <div id="ev-loading" class="loading"><div class="spinner"></div>Loading evaluation…</div>
+    <div id="ev-content" style="display:none">
+      <div class="stats-grid" id="ev-stats"></div>
+
+      <div class="charts-grid">
+        <div class="chart-box" style="text-align:center">
+          <h3>🎯 Test Accuracy</h3>
+          <div class="acc-meter">
+            <canvas id="ev-doughnut" width="160" height="160"></canvas>
+            <div class="acc-center">
+              <div class="acc-pct" id="ev-acc-pct">–</div>
+              <div class="acc-lbl">Accuracy</div>
+            </div>
+          </div>
+        </div>
+        <div class="chart-box">
+          <h3>📊 Precision / Recall / F1 per Class</h3>
+          <canvas id="ev-bar" height="220"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🔲</span> Confusion Matrix</div>
+        <div id="ev-cm" style="overflow-x:auto;padding-bottom:8px"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>📋</span> Classification Report</div>
+        <div class="table-wrap">
+          <table id="ev-report-table">
+            <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1-Score</th><th>Support</th></tr></thead>
+            <tbody id="ev-report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ STEP 8: Predict ══════════════════════════════════════ -->
+  <section id="tab-predict" class="section">
+    <div class="card">
+      <div class="card-title"><span>🌿</span> Try Sample Flowers</div>
+      <div class="presets">
+        <button class="preset-btn" onclick="fillPreset(5.1,3.5,1.4,0.2)">🔴 Likely Setosa<small>&nbsp;5.1, 3.5, 1.4, 0.2</small></button>
+        <button class="preset-btn" onclick="fillPreset(5.9,2.9,4.2,1.5)">🟢 Likely Versicolor<small>&nbsp;5.9, 2.9, 4.2, 1.5</small></button>
+        <button class="preset-btn" onclick="fillPreset(6.7,3.0,5.2,2.3)">🔵 Likely Virginica<small>&nbsp;6.7, 3.0, 5.2, 2.3</small></button>
+      </div>
+      <div class="predict-grid">
+        <div class="form-group">
+          <label>Sepal Length (cm)</label>
+          <input type="number" id="p-sl" step="0.1" placeholder="e.g. 5.1" />
+          <div class="hint">Range: 4.3 – 7.9 cm</div>
+        </div>
+        <div class="form-group">
+          <label>Sepal Width (cm)</label>
+          <input type="number" id="p-sw" step="0.1" placeholder="e.g. 3.5" />
+          <div class="hint">Range: 2.0 – 4.4 cm</div>
+        </div>
+        <div class="form-group">
+          <label>Petal Length (cm)</label>
+          <input type="number" id="p-pl" step="0.1" placeholder="e.g. 1.4" />
+          <div class="hint">Range: 1.0 – 6.9 cm</div>
+        </div>
+        <div class="form-group">
+          <label>Petal Width (cm)</label>
+          <input type="number" id="p-pw" step="0.1" placeholder="e.g. 0.2" />
+          <div class="hint">Range: 0.1 – 2.5 cm</div>
+        </div>
+      </div>
+      <button class="btn-predict" onclick="classify()">
+        <span>🔮</span> Classify Flower
+      </button>
+      <div class="error-box" id="pred-error"></div>
+      <div class="result-box" id="pred-result">
+        <div class="result-flower" id="res-emoji">🌸</div>
+        <div class="result-name" id="res-name">–</div>
+        <p id="res-desc" style="color:var(--muted);font-size:.88rem;margin-bottom:8px"></p>
+        <div class="prob-bars" id="res-probs"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ STEP 9: Report ═══════════════════════════════════════ -->
+  <section id="tab-report" class="section">
+    <div class="card">
+      <div class="card-title"><span>📄</span> Model Summary Report</div>
+      <a href="http://localhost:3001/api/report" download="model_summary_report.txt" class="btn-download">
+        ⬇ Download model_summary_report.txt
+      </a>
+      <div id="rpt-loading" class="loading"><div class="spinner"></div>Loading report…</div>
+      <pre class="report-pre" id="rpt-pre" style="display:none"></pre>
+    </div>
+  </section>
+
+</main>
+
+<script>
+// ── Config ────────────────────────────────────────────────────
+const API = 'http://localhost:3001/api';
+const COLORS = { Setosa:'#e74c3c', Versicolor:'#2ecc71', Virginica:'#3498db' };
+const EMOJIS = { Setosa:'🌹', Versicolor:'🌿', Virginica:'💙' };
+const DESCS  = {
+  Setosa: 'Small, compact flower — short petals are characteristic of Iris setosa.',
+  Versicolor: 'Medium-sized flower commonly found in meadows — Iris versicolor.',
+  Virginica: 'Large, showy flower — Iris virginica typically found in wetlands.'
+};
+
+Chart.defaults.color = '#8892a4';
+Chart.defaults.borderColor = '#2a2f45';
+
+// ── Cache ─────────────────────────────────────────────────────
+const cache = {};
+async function apiFetch(endpoint) {
+  if (cache[endpoint]) return cache[endpoint];
+  const r = await fetch(API + endpoint);
+  if (!r.ok) throw new Error(await r.text());
+  const data = await r.json();
+  cache[endpoint] = data;
+  return data;
+}
+
+// ── Tab switching ─────────────────────────────────────────────
+const loaded = {};
+function showTab(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  [...document.querySelectorAll('nav button')]
+    .find(b => b.textContent.toLowerCase().includes(name === 'eda' ? 'eda' : name))
+    ?.classList.add('active');
+  if (!loaded[name]) { loaded[name] = true; loadSection(name); }
+}
+
+async function loadSection(name) {
+  try {
+    if (name === 'dataset')    await loadDataset();
+    if (name === 'eda')        await loadEda();
+    if (name === 'training')   await loadTraining();
+    if (name === 'evaluation') await loadEvaluation();
+    if (name === 'report')     await loadReport();
+  } catch(e) { console.error(e); }
+}
+
+// ══ DATASET ══════════════════════════════════════════════════
+async function loadDataset() {
+  const d = await apiFetch('/dataset');
+  document.getElementById('ds-loading').style.display = 'none';
+  document.getElementById('ds-content').style.display = 'block';
+
+  // Stats
+  const sg = document.getElementById('ds-stats');
+  const items = [
+    { v: d.total, l: 'Total Samples' },
+    { v: d.features, l: 'Features' },
+    { v: d.classes, l: 'Classes' },
+    ...d.classCounts.map(c => ({ v: c.count, l: c.name }))
+  ];
+  sg.innerHTML = items.map(i => `
+    <div class="stat-card">
+      <div class="stat-value">${i.v}</div>
+      <div class="stat-label">${i.l}</div>
+    </div>`).join('');
+
+  // Preview table
+  const tb = document.getElementById('ds-tbody');
+  tb.innerHTML = d.preview.map((r, i) => `<tr>
+    <td>${i+1}</td><td>${r.sepalLength}</td><td>${r.sepalWidth}</td>
+    <td>${r.petalLength}</td><td>${r.petalWidth}</td>
+    <td><span class="badge badge-${r.species.toLowerCase().substring(0,6)}">${r.species}</span></td>
+  </tr>`).join('');
+
+  // Stats table
+  const dtb = document.getElementById('ds-desc-tbody');
+  dtb.innerHTML = d.describe.map(r => `<tr>
+    <td><b>${r.name}</b></td><td>${r.mean}</td><td>${r.std}</td>
+    <td>${r.min}</td><td>${r.q1}</td><td>${r.median}</td><td>${r.q3}</td><td>${r.max}</td>
+  </tr>`).join('');
+
+  // Correlation matrix
+  const fShort = ['Sepal L', 'Sepal W', 'Petal L', 'Petal W'];
+  const corrEl = document.getElementById('ds-corr');
+  let html = '<table style="width:100%;border-collapse:collapse">';
+  html += '<tr><td></td>' + fShort.map(f=>`<th style="padding:8px;text-align:center;font-size:.75rem;color:var(--muted)">${f}</th>`).join('') + '</tr>';
+  d.corrMatrix.forEach((row, i) => {
+    html += `<tr><th style="padding:8px;text-align:right;font-size:.75rem;color:var(--muted)">${fShort[i]}</th>`;
+    row.forEach(v => {
+      const a = Math.abs(v);
+      const pos = v > 0;
+      const bg = pos ? `rgba(52,152,219,${a*.6})` : `rgba(231,76,60,${a*.6})`;
+      const fc = a > 0.4 ? '#fff' : 'var(--text)';
+      html += `<td class="corr-cell" style="background:${bg};color:${fc}">${v.toFixed(2)}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</table>';
+  corrEl.innerHTML = html;
+}
+
+// ══ EDA ══════════════════════════════════════════════════════
+async function loadEda() {
+  const d = await apiFetch('/eda');
+  document.getElementById('eda-loading').style.display = 'none';
+  document.getElementById('eda-content').style.display = 'block';
+
+  const classes = ['Setosa','Versicolor','Virginica'];
+  const byClass = name => d.scatter.filter(p => p.species === name);
+
+  // Pie
+  new Chart(document.getElementById('eda-pie'), {
+    type: 'doughnut',
+    data: {
+      labels: classes,
+      datasets: [{ data: classes.map(c => byClass(c).length),
+        backgroundColor: classes.map(c => COLORS[c]),
+        borderColor: '#181b27', borderWidth: 3 }]
+    },
+    options: { plugins: { legend: { position: 'bottom' } }, cutout: '55%' }
+  });
+
+  // Sepal scatter
+  new Chart(document.getElementById('eda-sepal'), {
+    type: 'scatter',
+    data: { datasets: classes.map(c => ({
+      label: c, data: byClass(c).map(p=>({x:p.sepalLength,y:p.sepalWidth})),
+      backgroundColor: COLORS[c]+'cc', borderColor: COLORS[c], pointRadius: 5
+    }))},
+    options: { plugins:{legend:{position:'bottom'}}, scales:{
+      x:{title:{display:true,text:'Sepal Length (cm)'}},
+      y:{title:{display:true,text:'Sepal Width (cm)'}}
+    }}
+  });
+
+  // Petal scatter
+  new Chart(document.getElementById('eda-petal'), {
+    type: 'scatter',
+    data: { datasets: classes.map(c => ({
+      label: c, data: byClass(c).map(p=>({x:p.petalLength,y:p.petalWidth})),
+      backgroundColor: COLORS[c]+'cc', borderColor: COLORS[c], pointRadius: 5
+    }))},
+    options: { plugins:{legend:{position:'bottom'}}, scales:{
+      x:{title:{display:true,text:'Petal Length (cm)'}},
+      y:{title:{display:true,text:'Petal Width (cm)'}}
+    }}
+  });
+
+  // Box plot (simulated with scatter)
+  const plData = d.boxplots.find(b => b.name.includes('petal length'));
+  new Chart(document.getElementById('eda-box'), {
+    type: 'bar',
+    data: {
+      labels: classes,
+      datasets: [{
+        label: 'Median', type: 'scatter',
+        data: plData.byClass.map((b,i) => ({ x: i, y: b.median })),
+        backgroundColor: '#fff', pointRadius: 8, pointStyle: 'line', borderWidth: 3,
+        borderColor: classes.map(c => COLORS[c])
+      }, {
+        label: 'IQR (Q1–Q3)',
+        data: plData.byClass.map(b => b.q3 - b.q1),
+        backgroundColor: classes.map(c => COLORS[c]+'88'),
+        borderColor: classes.map(c => COLORS[c]),
+        borderWidth: 2
+      }]
+    },
+    options: {
+      plugins:{ legend:{position:'bottom'} },
+      scales:{ y:{ title:{ display:true, text:'Petal Length (cm)' } } }
+    }
+  });
+
+  // Histogram
+  const featColors = ['#e74c3c','#2ecc71','#3498db','#f39c12'];
+  const bins = 15;
+  function histogram(vals, bins) {
+    const mn = Math.min(...vals), mx = Math.max(...vals), w = (mx-mn)/bins;
+    const counts = Array(bins).fill(0), labels = [];
+    for (let i=0;i<bins;i++) labels.push((mn+i*w).toFixed(1));
+    vals.forEach(v => {
+      const b = Math.min(Math.floor((v-mn)/w), bins-1);
+      counts[b]++;
+    });
+    return { counts, labels };
+  }
+  const histDs = d.histograms.map((h, hi) => {
+    const { counts, labels } = histogram(h.values, bins);
+    return {
+      label: h.name.replace(' (cm)',''),
+      data: counts,
+      backgroundColor: featColors[hi]+'88',
+      borderColor: featColors[hi],
+      borderWidth: 1
+    };
+  });
+  new Chart(document.getElementById('eda-hist'), {
+    type: 'bar',
+    data: { labels: histDs[0].data.map((_,i)=>i), datasets: histDs },
+    options: { plugins:{legend:{position:'bottom'}}, scales:{ x:{display:false}, y:{title:{display:true,text:'Frequency'}} } }
+  });
+
+  // Heatmap (bar chart approximation)
+  new Chart(document.getElementById('eda-heat'), {
+    type: 'bar',
+    data: {
+      labels: ['SL-SW','SL-PL','SL-PW','SW-PL','SW-PW','PL-PW'],
+      datasets: [{
+        label: 'Correlation',
+        data: [d.corrMatrix[0][1], d.corrMatrix[0][2], d.corrMatrix[0][3],
+               d.corrMatrix[1][2], d.corrMatrix[1][3], d.corrMatrix[2][3]],
+        backgroundColor: [d.corrMatrix[0][1],d.corrMatrix[0][2],d.corrMatrix[0][3],
+                          d.corrMatrix[1][2],d.corrMatrix[1][3],d.corrMatrix[2][3]]
+          .map(v => v > 0 ? `rgba(52,152,219,${Math.abs(v)})` : `rgba(231,76,60,${Math.abs(v)})`),
+        borderWidth: 0
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      plugins:{ legend:{display:false} },
+      scales:{ x:{ min:-1, max:1, title:{display:true,text:'Correlation Coefficient'} } }
+    }
+  });
+}
+
+// ══ TRAINING ═════════════════════════════════════════════════
+async function loadTraining() {
+  const d = await apiFetch('/training');
+  document.getElementById('tr-loading').style.display = 'none';
+  document.getElementById('tr-content').style.display = 'block';
+
+  document.getElementById('tr-stats').innerHTML = [
+    { v: d.trainSize, l: 'Train Samples' },
+    { v: d.testSize,  l: 'Test Samples' },
+    { v: d.bestK,     l: 'Best k Value' },
+    { v: (d.bestAccuracy*100).toFixed(1)+'%', l: 'Best Accuracy' }
+  ].map(i=>`<div class="stat-card"><div class="stat-value">${i.v}</div><div class="stat-label">${i.l}</div></div>`).join('');
+
+  document.getElementById('tr-split-text').textContent =
+    `Train: ${d.trainSize} samples (80%) | Test: ${d.testSize} samples (20%) — stratified by class`;
+
+  // Scaler table
+  document.getElementById('scaler-table').innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:.83rem">
+      <thead><tr><th style="padding:8px 14px;text-align:left;color:var(--muted)">Feature</th>
+        <th style="padding:8px 14px;color:var(--muted)">Mean (μ)</th>
+        <th style="padding:8px 14px;color:var(--muted)">Std Dev (σ)</th></tr></thead>
+      <tbody>${d.featureNames.map((f,i)=>`
+        <tr><td style="padding:8px 14px;border-bottom:1px solid #2a2f45">${f}</td>
+          <td style="padding:8px 14px;border-bottom:1px solid #2a2f45;text-align:center">${d.scalerMeans[i]}</td>
+          <td style="padding:8px 14px;border-bottom:1px solid #2a2f45;text-align:center">${d.scalerStds[i]}</td>
+        </tr>`).join('')}</tbody>
+    </table>`;
+
+  // k chart
+  new Chart(document.getElementById('tr-k-chart'), {
+    type: 'line',
+    data: {
+      labels: d.kScores.map(k=>k.k),
+      datasets: [{
+        label: 'Test Accuracy', data: d.kScores.map(k=>k.accuracy),
+        borderColor: '#a78bfa', backgroundColor: 'rgba(167,139,250,.12)',
+        pointBackgroundColor: d.kScores.map(k => k.k===d.bestK ? '#e74c3c' : '#a78bfa'),
+        pointRadius: d.kScores.map(k => k.k===d.bestK ? 10 : 5),
+        tension: 0.3, fill: true
+      }]
+    },
+    options: {
+      plugins:{ legend:{display:false},
+        tooltip:{ callbacks:{ label: ctx => `k=${ctx.label}: ${(ctx.raw*100).toFixed(1)}%` } } },
+      scales:{
+        x:{ title:{display:true,text:'k (Neighbors)'} },
+        y:{ min:0.85, max:1.02, title:{display:true,text:'Accuracy'},
+          ticks:{callback:v=>(v*100).toFixed(0)+'%'} }
+      }
+    }
+  });
+
+  // k table
+  document.getElementById('k-table-wrap').innerHTML = `
+    <table class="k-table"><thead><tr>
+      <th style="color:var(--muted)">k</th>
+      <th style="color:var(--muted)">Accuracy</th>
+      <th style="color:var(--muted);width:60%">Bar</th>
+    </tr></thead><tbody>
+    ${d.kScores.map(k=>`
+      <tr class="${k.k===d.bestK?'k-active':''}">
+        <td><b>${k.k}${k.k===d.bestK?' ⭐':''}</b></td>
+        <td>${(k.accuracy*100).toFixed(1)}%</td>
+        <td><div class="k-bar-wrap"><div class="k-bar" style="width:${k.accuracy*100}%"></div></div></td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+// ══ EVALUATION ═══════════════════════════════════════════════
+async function loadEvaluation() {
+  const d = await apiFetch('/evaluation');
+  document.getElementById('ev-loading').style.display = 'none';
+  document.getElementById('ev-content').style.display = 'block';
+
+  document.getElementById('ev-acc-pct').textContent = (d.accuracy*100).toFixed(1)+'%';
+
+  document.getElementById('ev-stats').innerHTML = [
+    { v: (d.accuracy*100).toFixed(2)+'%', l: 'Test Accuracy' },
+    { v: d.bestK, l: 'Best k' },
+    { v: d.report.reduce((a,r)=>a+r.support,0), l: 'Test Samples' },
+    { v: d.report.map(r=>r.precision.toFixed(2)).join(' / '), l: 'Precision (S/V/V)' }
+  ].map(i=>`<div class="stat-card"><div class="stat-value" style="font-size:1.4rem">${i.v}</div><div class="stat-label">${i.l}</div></div>`).join('');
+
+  // Doughnut
+  new Chart(document.getElementById('ev-doughnut'), {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [d.accuracy, 1-d.accuracy],
+        backgroundColor: ['#a78bfa','#2a2f45'],
+        borderWidth: 0
+      }]
+    },
+    options: { cutout:'72%', plugins:{legend:{display:false}}, animation:{duration:1200} }
+  });
+
+  // Bar chart
+  new Chart(document.getElementById('ev-bar'), {
+    type: 'bar',
+    data: {
+      labels: d.classNames,
+      datasets: [
+        { label:'Precision', data: d.report.map(r=>r.precision), backgroundColor:'#e74c3ccc', borderWidth:0 },
+        { label:'Recall',    data: d.report.map(r=>r.recall),    backgroundColor:'#2ecc71cc', borderWidth:0 },
+        { label:'F1-Score',  data: d.report.map(r=>r.f1),        backgroundColor:'#3498dbcc', borderWidth:0 }
+      ]
+    },
+    options: {
+      plugins:{ legend:{ position:'bottom' } },
+      scales:{ y:{ min:0, max:1.15,
+        ticks:{ callback:v=>v.toFixed(1) } } }
+    }
+  });
+
+  // Confusion matrix
+  const labels = d.classNames;
+  let cm_html = `<div class="cm-grid" style="grid-template-columns:repeat(${labels.length+1},1fr);width:fit-content;margin:0 auto">`;
+  cm_html += `<div class="cm-header"></div>` +
+    labels.map(l=>`<div class="cm-header" style="font-size:.72rem">Pred.<br>${l}</div>`).join('');
+  d.cm.forEach((row, i) => {
+    cm_html += `<div class="cm-header" style="writing-mode:horizontal-tb;font-size:.72rem">True<br>${labels[i]}</div>`;
+    row.forEach((v, j) => {
+      const cls = i===j ? 'cm-diag' : (v>0 ? 'cm-off' : 'cm-off');
+      cm_html += `<div class="cm-cell ${cls}">${v}<small>${i===j?'✓':'✗'}</small></div>`;
+    });
+  });
+  cm_html += '</div>';
+  document.getElementById('ev-cm').innerHTML = cm_html;
+
+  // Report table
+  document.getElementById('ev-report-tbody').innerHTML = d.report.map(r => `
+    <tr>
+      <td><span class="badge badge-${r.name.toLowerCase().substring(0,6)}">${r.name}</span></td>
+      <td>${r.precision.toFixed(2)}</td>
+      <td>${r.recall.toFixed(2)}</td>
+      <td>${r.f1.toFixed(2)}</td>
+      <td>${r.support}</td>
+    </tr>`).join('');
+}
+
+// ══ PREDICT ══════════════════════════════════════════════════
+function fillPreset(sl, sw, pl, pw) {
+  document.getElementById('p-sl').value = sl;
+  document.getElementById('p-sw').value = sw;
+  document.getElementById('p-pl').value = pl;
+  document.getElementById('p-pw').value = pw;
+}
+
+async function classify() {
+  const sl = parseFloat(document.getElementById('p-sl').value);
+  const sw = parseFloat(document.getElementById('p-sw').value);
+  const pl = parseFloat(document.getElementById('p-pl').value);
+  const pw = parseFloat(document.getElementById('p-pw').value);
+
+  const errEl = document.getElementById('pred-error');
+  const resEl = document.getElementById('pred-result');
+  errEl.className = 'error-box';
+  resEl.className = 'result-box';
+
+  if ([sl,sw,pl,pw].some(isNaN)) {
+    errEl.textContent = 'Please enter all four feature values.';
+    errEl.className = 'error-box show'; return;
+  }
+
+  try {
+    const r = await fetch(API+'/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sepalLength:sl, sepalWidth:sw, petalLength:pl, petalWidth:pw })
+    });
+    const data = await r.json();
+    if (!r.ok) { errEl.textContent = data.error; errEl.className='error-box show'; return; }
+
+    const names = ['Setosa','Versicolor','Virginica'];
+    document.getElementById('res-emoji').textContent = EMOJIS[data.prediction];
+    document.getElementById('res-name').textContent  = data.prediction;
+    document.getElementById('res-desc').textContent  = DESCS[data.prediction];
+
+    const pbars = document.getElementById('res-probs');
+    pbars.innerHTML = names.map((n,i) => `
+      <div class="prob-row">
+        <div class="prob-label">
+          <span>${n}</span><span>${(data.probabilities[i]*100).toFixed(1)}%</span>
+        </div>
+        <div class="prob-track">
+          <div class="prob-fill" style="width:${data.probabilities[i]*100}%;background:${COLORS[n]}"></div>
+        </div>
+      </div>`).join('');
+
+    resEl.className = 'result-box show';
+  } catch(e) {
+    errEl.textContent = 'Could not reach server. Make sure backend is running on port 3001.';
+    errEl.className = 'error-box show';
+  }
+}
+
+// ══ REPORT ═══════════════════════════════════════════════════
+async function loadReport() {
+  try {
+    const r = await fetch(API+'/report');
+    const txt = await r.text();
+    document.getElementById('rpt-loading').style.display = 'none';
+    document.getElementById('rpt-pre').style.display = 'block';
+    document.getElementById('rpt-pre').textContent = txt;
+  } catch(e) {
+    document.getElementById('rpt-loading').innerHTML = '<span style="color:#e74c3c">⚠ Could not load report from server.</span>';
+  }
+}
+
+// ── Autoload dataset on start ─────────────────────────────────
+loadSection('dataset');
+</script>
+</body>
+</html>

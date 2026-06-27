@@ -1,0 +1,10 @@
+{
+  "name": "iris-classifier",
+  "version": "1.0.0",
+  "description": "Iris Data Classification Using AI — Frontend + Backend (Node.js)",
+  "scripts": {
+    "start": "cd backend && node server.js",
+    "install-deps": "cd backend && npm install",
+    "setup": "cd backend && npm install && node server.js"
+  }
+}
